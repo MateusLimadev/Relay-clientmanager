@@ -1,4 +1,5 @@
 import { Card, inputClass, labelClass, SubmitButton } from "@/components/ui";
+import ClienteSelect from "@/components/ClienteSelect";
 import { salvarAssinatura } from "./actions";
 import { getFormOptions } from "@/lib/data";
 import type { Assinatura } from "@/lib/types";
@@ -15,22 +16,13 @@ export default async function AssinaturaForm({ assinatura }: { assinatura?: Assi
           <label htmlFor="clienteId" className={labelClass}>
             Cliente
           </label>
-          <select
+          <ClienteSelect
+            clientes={clientes}
             id="clienteId"
             name="clienteId"
+            defaultValue={assinatura?.clienteId}
             required
-            defaultValue={assinatura?.clienteId ?? ""}
-            className={inputClass}
-          >
-            <option value="" disabled>
-              Selecione…
-            </option>
-            {clientes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nome}
-              </option>
-            ))}
-          </select>
+          />
         </div>
 
         <div>
