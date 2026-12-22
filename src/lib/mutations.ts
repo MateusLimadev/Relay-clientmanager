@@ -218,6 +218,52 @@ export async function registrarPagamentos(itens: { id: string; vencimentoAtual: 
 }
 
 /**
+ * Renova vários logins pelo mesmo número de dias. O valor recebido é rateado
+ * entre eles na proporção do preço de cada um. Tudo ou nada.
+ */
+export async function renovarAssinaturas(input: {
+  itens: { id: string; vencimentoAtual: string }[];
+  dias: number;
+  valorTotal: number;
+}) {
+  const { itens, dias, valorTotal } = input;
+  if (!itens.length) throw new Error("Nenhuma assinatura selecionada.");
+  if (!Number.isInteger(dias) || dias < 30 || dias > 365) throw new Error("Informe de 30 a 365 dias.");
+  if (!(valorTotal >= 0)) throw new Error("Valor inválido.");
+
+  await db.transaction(async (tx) => {
+    const atuais = await tx
+      .select()
+      .from(assinaturas)
+      .where(inArray(assinaturas.id, itens.map((i) => i.id)))
+      .for("update");
+    const mudou = itens.some((i) => atuais.find((a) => a.id === i.id)?.vencimento !== i.vencimentoAtual);
+    if (mudou) throw new Error("Os vencimentos mudaram. Atualize a página e tente de novo.");
+
+    const pesos = atuais.map((a) => (Number(a.valorCliente) || 0) / (a.prazoDias || 30));
+    const somaPesos = pesos.reduce((t, p) => t + p, 0);
+    const hoje = todayStr();
+    let restante = round2(valorTotal);
+
+    for (const [i, a] of atuais.entries()) {
+      const parte =
+        i === atuais.length - 1
+          ? restante
+          : round2(somaPesos ? (valorTotal * pesos[i]) / somaPesos : valorTotal / atuais.length);
+      restante = round2(restante - parte);
+      await registrarPagamento(
+        {
+          assinaturaId: a.id,
+          valor: parte,
+          vencimento: addDays(a.vencimento > hoje ? a.vencimento : hoje, dias),
+        },
+        tx
+      );
+    }
+  });
+}
+
+/**
  * Cria uma cobrança Pix cobrindo uma ou várias assinaturas de um mesmo
  * cliente (ex.: cliente com vários logins vencidos, cobrados numa tacada só
  * pelo botão "Cobrar"). Usada tanto pro cliente inteiro quanto por login.

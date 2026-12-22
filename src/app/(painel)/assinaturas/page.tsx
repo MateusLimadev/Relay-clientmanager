@@ -1,12 +1,18 @@
 import Link from "next/link";
-import { getAssinaturasPageData } from "@/lib/data";
+import { getAssinaturas, getAssinaturasPageData } from "@/lib/data";
 import { buildCobrancaLink, formatDate, formatMoney } from "@/lib/format";
 import { sugerirProximoVencimento, todayStr } from "@/lib/domain";
 import { PageHeader, Card, EmptyState, PrimaryLink, inputClass } from "@/components/ui";
 import StatusBadge from "@/components/StatusBadge";
 import ConfirmButton from "@/components/ConfirmButton";
 import RegistrarPagamentoModal from "@/components/RegistrarPagamentoModal";
-import { cancelarAssinaturaAction, excluirAssinaturaAction, registrarPagamentoAction } from "./actions";
+import RenovarTudoModal from "@/components/RenovarTudoModal";
+import {
+  cancelarAssinaturaAction,
+  excluirAssinaturaAction,
+  registrarPagamentoAction,
+  renovarTudoAction,
+} from "./actions";
 import type { StatusAssinatura } from "@/lib/types";
 
 type Filtros = {
@@ -28,6 +34,14 @@ export default async function AssinaturasPage({
   const telefonePorCliente = new Map(clientes.map((c) => [c.id, c.telefone]));
   const hoje = todayStr();
 
+  // Com busca ou filtro de cliente, oferece renovar tudo de cada cliente achado.
+  // Usa todas as assinaturas dele, mesmo as escondidas pelos outros filtros.
+  const idsAchados = new Set(filtros.busca || filtros.clienteId ? assinaturas.map((a) => a.clienteId) : []);
+  const todas = idsAchados.size > 0 && idsAchados.size <= 5 ? await getAssinaturas() : [];
+  const renovaveis = Array.from(idsAchados, (id) =>
+    todas.filter((a) => a.clienteId === id && (a.status === "ativa" || a.status === "vencida"))
+  ).filter((itens) => itens.length > 0);
+
   return (
     <div>
       <PageHeader
@@ -37,7 +51,7 @@ export default async function AssinaturasPage({
       />
 
       <Card className="mb-4">
-        <form className="grid grid-cols-1 md:grid-cols-5 gap-2.5" method="get">
+        <form key={JSON.stringify(filtros)} className="grid grid-cols-1 md:grid-cols-5 gap-2.5" method="get">
           <input
             type="text"
             name="busca"
@@ -78,6 +92,30 @@ export default async function AssinaturasPage({
         </form>
       </Card>
 
+      {renovaveis.map((itens) => (
+        <Card key={itens[0].clienteId} className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-[15px] font-bold text-text">{itens[0].clienteNome}</div>
+            <div className="text-[12.5px] text-text-secondary">
+              {itens.length} login(s) · {formatMoney(itens.reduce((t, a) => t + Number(a.valorCliente), 0))} por ciclo
+            </div>
+          </div>
+          <RenovarTudoModal
+            clienteNome={itens[0].clienteNome}
+            hoje={hoje}
+            action={renovarTudoAction}
+            itens={itens.map((a) => ({
+              id: a.id,
+              servidorNome: a.servidorNome,
+              login: a.login,
+              vencimento: a.vencimento,
+              valor: Number(a.valorCliente),
+              prazoDias: a.prazoDias,
+            }))}
+          />
+        </Card>
+      ))}
+
       {assinaturas.length === 0 ? (
         <EmptyState message="Nenhuma assinatura encontrada com esses filtros." />
       ) : (
@@ -108,7 +146,9 @@ export default async function AssinaturasPage({
                   return (
                     <tr key={a.id} className="group border-t border-border-soft transition-colors hover:bg-border-soft/50">
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-text">{a.clienteNome}</div>
+                        <Link href={`/assinaturas?clienteId=${a.clienteId}`} className="font-semibold text-text hover:underline">
+                          {a.clienteNome}
+                        </Link>
                         <div className="text-xs text-text-secondary">{telefonePorCliente.get(a.clienteId) || "—"}</div>
                       </td>
                       <td className="px-4 py-3 text-text-secondary">{a.servidorNome}</td>
@@ -191,7 +231,9 @@ export default async function AssinaturasPage({
                 <Card key={a.id}>
                   <div className="flex items-start justify-between gap-2.5">
                     <div>
-                      <div className="text-[14.5px] font-bold text-text">{a.clienteNome}</div>
+                      <Link href={`/assinaturas?clienteId=${a.clienteId}`} className="text-[14.5px] font-bold text-text underline">
+                        {a.clienteNome}
+                      </Link>
                       <div className="text-xs text-text-secondary">{telefonePorCliente.get(a.clienteId) || "—"}</div>
                       <div className="mt-0.5 text-[12.5px] text-text-secondary">
                         {a.servidorNome} · login <span className="font-mono">{a.login}</span> · vence{" "}
