@@ -4,7 +4,8 @@ import { sugerirProximoVencimento, todayStr } from "@/lib/domain";
 import { PageHeader, Card, EmptyState, inputClass } from "@/components/ui";
 import CobrarModal from "@/components/CobrarModal";
 import RegistrarPagamentoModal from "@/components/RegistrarPagamentoModal";
-import { registrarPagamentoAction } from "../assinaturas/actions";
+import RegistrarPagamentoGrupoModal from "@/components/RegistrarPagamentoGrupoModal";
+import { registrarPagamentoAction, registrarPagamentosAction } from "../assinaturas/actions";
 import type { Assinatura } from "@/lib/types";
 
 type GrupoCliente = {
@@ -93,6 +94,31 @@ function Secao({
                       mensagemPadrao={mensagem}
                       assinaturaIds={g.itens.map((a) => a.id)}
                     />
+                    {g.itens.length > 1 ? (
+                      <RegistrarPagamentoGrupoModal
+                        clienteNome={g.clienteNome}
+                        total={formatMoney(g.total)}
+                        itens={g.itens.map((a) => ({
+                          id: a.id,
+                          servidorNome: a.servidorNome,
+                          login: a.login,
+                          vencimentoAtual: a.vencimento,
+                          novoVencimento: formatDate(sugerirProximoVencimento(a, hoje)),
+                        }))}
+                        action={registrarPagamentosAction}
+                      />
+                    ) : (
+                      <RegistrarPagamentoModal
+                        assinaturaId={g.itens[0].id}
+                        clienteNome={g.clienteNome}
+                        servidorNome={g.itens[0].servidorNome}
+                        login={g.itens[0].login}
+                        valorCliente={formatMoney(g.itens[0].valorCliente)}
+                        vencimentoSugerido={sugerirProximoVencimento(g.itens[0], hoje)}
+                        redirectTo="/vencimentos"
+                        action={registrarPagamentoAction}
+                      />
+                    )}
                   </div>
                 </div>
 

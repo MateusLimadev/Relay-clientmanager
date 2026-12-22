@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { inputClass, labelClass } from "@/components/ui";
 
 export default function RegistrarPagamentoModal({
@@ -25,6 +25,7 @@ export default function RegistrarPagamentoModal({
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const inputId = useId();
   const [vencimento, setVencimento] = useState(vencimentoSugerido);
 
   return (
@@ -81,11 +82,11 @@ export default function RegistrarPagamentoModal({
               <input type="hidden" name="id" value={assinaturaId} />
               <input type="hidden" name="redirectTo" value={redirectTo} />
 
-              <label htmlFor={`vencimento-${assinaturaId}`} className={labelClass}>
+              <label htmlFor={inputId} className={labelClass}>
                 Pago até (próximo vencimento)
               </label>
               <input
-                id={`vencimento-${assinaturaId}`}
+                id={inputId}
                 name="vencimento"
                 type="date"
                 value={vencimento}

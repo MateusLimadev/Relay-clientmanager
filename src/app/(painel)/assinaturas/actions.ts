@@ -6,6 +6,7 @@ import {
   cancelarAssinatura,
   excluirAssinatura,
   registrarPagamento,
+  registrarPagamentos,
   upsertAssinatura,
 } from "@/lib/mutations";
 
@@ -59,4 +60,17 @@ export async function registrarPagamentoAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/vencimentos");
   redirect(typeof redirectTo === "string" && redirectTo ? redirectTo : "/vencimentos");
+}
+
+export async function registrarPagamentosAction(formData: FormData) {
+  const itens = formData.getAll("item").map((v) => {
+    const [id, vencimentoAtual] = String(v).split("|");
+    return { id, vencimentoAtual };
+  });
+  await registrarPagamentos(itens);
+  revalidatePath("/assinaturas");
+  revalidatePath("/pagamentos");
+  revalidatePath("/");
+  revalidatePath("/vencimentos");
+  redirect("/vencimentos");
 }

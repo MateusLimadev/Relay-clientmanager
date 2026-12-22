@@ -159,10 +159,10 @@ export async function registrarPagamento(input: {
   data?: unknown;
   valor?: unknown;
   vencimento?: unknown;
-}) {
+}, executor: Pick<typeof db, "select" | "insert" | "update"> = db) {
   requireFields(input, ["assinaturaId"]);
   const assinaturaId = String(input.assinaturaId);
-  const [assinatura] = await db.select().from(assinaturas).where(eq(assinaturas.id, assinaturaId));
+  const [assinatura] = await executor.select().from(assinaturas).where(eq(assinaturas.id, assinaturaId));
   if (!assinatura) throw new Error(`Assinatura não encontrada: ${assinaturaId}`);
 
   const dataPagamento = input.data ? String(input.data) : todayStr();
@@ -178,14 +178,14 @@ export async function registrarPagamento(input: {
   }
   const valor = input.valor !== undefined ? Number(input.valor) : Number(assinatura.valorCliente) || 0;
 
-  await db.insert(pagamentos).values({
+  await executor.insert(pagamentos).values({
     id: randomUUID(),
     assinaturaId: assinatura.id,
     data: dataPagamento,
     valor,
   });
 
-  const [row] = await db
+  const [row] = await executor
     .update(assinaturas)
     .set({
       diaPago: dataPagamento,
@@ -195,6 +195,26 @@ export async function registrarPagamento(input: {
     .where(eq(assinaturas.id, assinatura.id))
     .returning();
   return row;
+}
+
+/**
+ * Paga várias assinaturas de uma vez, cada uma com o próprio prazo. Tudo ou
+ * nada. Só paga se o vencimento no banco ainda for o que a tela mostrava,
+ * para um envio repetido (ou outra aba) não empurrar a data duas vezes.
+ */
+export async function registrarPagamentos(itens: { id: string; vencimentoAtual: string }[]) {
+  if (!itens.length) throw new Error("Nenhuma assinatura selecionada.");
+  await db.transaction(async (tx) => {
+    for (const item of itens) {
+      const [atual] = await tx
+        .select({ vencimento: assinaturas.vencimento })
+        .from(assinaturas)
+        .where(eq(assinaturas.id, item.id))
+        .for("update");
+      if (atual?.vencimento !== item.vencimentoAtual) continue;
+      await registrarPagamento({ assinaturaId: item.id }, tx);
+    }
+  });
 }
 
 /**
