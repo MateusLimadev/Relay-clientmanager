@@ -39,6 +39,21 @@ export default async function ConfiguracoesPage() {
           <SubmitButton>Salvar</SubmitButton>
         </form>
       </Card>
+
+      <Card className="mt-4 max-w-xl">
+        <div className="text-[14px] font-semibold text-text">Backup</div>
+        <p className="mt-1 mb-3 text-[13px] text-text-secondary">
+          Baixa uma planilha com clientes, pendências, assinaturas e pagamentos. Ela contém dados
+          pessoais: guarde em local seguro.
+        </p>
+        <a
+          href="/api/backup"
+          download
+          className="inline-block rounded-[10px] border border-border px-5 py-2.5 text-[13.5px] font-semibold text-text hover:bg-border-soft"
+        >
+          Baixar backup (.xlsx)
+        </a>
+      </Card>
     </div>
   );
 }

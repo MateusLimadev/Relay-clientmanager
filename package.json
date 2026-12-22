@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "drizzle-orm": "^0.45.2",
+    "exceljs": "4.4.0",
     "jose": "^6.2.8",
     "next": "16.2.12",
     "postgres": "^3.4.9",
